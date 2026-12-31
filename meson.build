@@ -37,7 +37,11 @@ smolvirtio_dep = declare_dependency(link_with : smolvirtio_lib,
 meson.override_dependency('smolvirtio', smolvirtio_dep)
 
 if not meson.is_subproject()
-  foreach t : ['tb_virtq', 'tb_vgpu', 'tb_vgpu_fmt']
+  tests = ['tb_virtq', 'tb_vgpu', 'tb_vgpu_fmt']
+  if cc.has_header('netdb.h')
+    tests += 'tb_vnet_port'
+  endif
+  foreach t : tests
     test(t, executable(t, 'tests' / t + '.c', dependencies : smolvirtio_dep,
                        include_directories : smolvirtio_inc))
   endforeach

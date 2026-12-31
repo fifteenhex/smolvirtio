@@ -19,7 +19,7 @@ implementation instead.
 | `slop_vtransport.h`   | what a device needs from its transport: identity, config, query table |
 | `slop_vblk`           | virtio-blk over a file descriptor                                     |
 | `slop_vnet`           | virtio-net, plus a built-in pretend peer for testing                  |
-| `slop_vnet_port`      | slop_vnet ports: a tap device or UDP (needs a libc resolver)          |
+| `slop_vnet_port`      | slop_vnet ports: a tap (by name, or any fd of frames) or UDP          |
 | `slop_vinput`         | virtio-input: keyboard, buttons, tablet and wheel in one device       |
 | `slop_vgpu`           | virtio-gpu, 2D                                                        |
 
