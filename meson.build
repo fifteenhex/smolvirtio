@@ -7,6 +7,8 @@ project('smolvirtio', 'c',
 
 # The device end of virtio, for a host that reaches the guest's memory
 # through a window: split virtqueues (slop_virtq), and the devices on them.
+# A transport is the caller's: it implements slop_vtransport and reads the
+# queue addresses out of its own registers.
 #
 # Use it as a subproject:
 #     dependency('smolvirtio', fallback : ['smolvirtio', 'smolvirtio_dep'])
