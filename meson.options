@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+option('sanitize', type : 'boolean', value : true,
+       description : 'address and undefined-behaviour sanitizers, when built on its own')
