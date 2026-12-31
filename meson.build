@@ -7,9 +7,9 @@ project('smolvirtio', 'c',
 
 # The device end of virtio, for a host that reaches the guest's memory
 # through a window: split virtqueues (slop_virtq), and the devices on them
-# -- block, net (with tap and UDP ports), input and 2D gpu. A transport is
-# the caller's: it implements slop_vtransport and reads the queue
-# addresses out of its own registers.
+# -- block, net, input and 2D gpu, and net's tap and UDP ports where there
+# is a libc resolver. A transport is the caller's: it implements
+# slop_vtransport and reads the queue addresses out of its own registers.
 #
 # Use it as a subproject:
 #     dependency('smolvirtio', fallback : ['smolvirtio', 'smolvirtio_dep'])
@@ -22,9 +22,15 @@ if get_option('sanitize') and not meson.is_subproject()
 endif
 
 smolvirtio_inc = include_directories('src')
-smolvirtio_lib = static_library('smolvirtio',
-  'src/slop_virtq.c', 'src/slop_vblk.c', 'src/slop_vnet.c',
-  'src/slop_vnet_port.c', 'src/slop_vinput.c', 'src/slop_vgpu.c',
+smolvirtio_src = ['src/slop_virtq.c', 'src/slop_vblk.c', 'src/slop_vnet.c',
+  'src/slop_vinput.c', 'src/slop_vgpu.c']
+# The tap and UDP ports for slop_vnet look a peer up by name, which a
+# libc without a resolver (nolibc) cannot do; built only where it can.
+cc = meson.get_compiler('c')
+if cc.has_header('netdb.h')
+  smolvirtio_src += 'src/slop_vnet_port.c'
+endif
+smolvirtio_lib = static_library('smolvirtio', smolvirtio_src,
   include_directories : smolvirtio_inc)
 smolvirtio_dep = declare_dependency(link_with : smolvirtio_lib,
   include_directories : smolvirtio_inc)
