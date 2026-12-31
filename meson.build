@@ -7,9 +7,9 @@ project('smolvirtio', 'c',
 
 # The device end of virtio, for a host that reaches the guest's memory
 # through a window: split virtqueues (slop_virtq), and the devices on them
-# -- block and net (with tap and UDP ports). A transport is the caller's:
-# it implements slop_vtransport and reads the queue addresses out of its
-# own registers.
+# -- block, net (with tap and UDP ports) and input. A transport is the
+# caller's: it implements slop_vtransport and reads the queue addresses
+# out of its own registers.
 #
 # Use it as a subproject:
 #     dependency('smolvirtio', fallback : ['smolvirtio', 'smolvirtio_dep'])
@@ -24,7 +24,7 @@ endif
 smolvirtio_inc = include_directories('src')
 smolvirtio_lib = static_library('smolvirtio',
   'src/slop_virtq.c', 'src/slop_vblk.c', 'src/slop_vnet.c',
-  'src/slop_vnet_port.c',
+  'src/slop_vnet_port.c', 'src/slop_vinput.c',
   include_directories : smolvirtio_inc)
 smolvirtio_dep = declare_dependency(link_with : smolvirtio_lib,
   include_directories : smolvirtio_inc)
