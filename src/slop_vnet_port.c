@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* slop_vnet_port.c - ports for slop_vnet that are file descriptors: a tap
- * device, and a UDP socket that carries one frame per datagram (QEMU's
+ * device (by name, or one already open), and a UDP socket that carries one frame per datagram (QEMU's
  * `-netdev dgram`/`socket,udp=` wire format, so a guest served by this
  * library and a guest in QEMU can share a segment). See slop_vnet_port.h.
  */
@@ -24,7 +24,8 @@ struct fdport {
     int fd;
     struct sockaddr_storage peer;
     socklen_t peer_len;
-    int dgram;
+    int dgram;                    /* UDP: sendto() the peer, recv() */
+    int sock;                     /* some other socket, already connected */
 };
 
 static int fd_send(void *user, const void *frame, size_t len)
@@ -32,15 +33,16 @@ static int fd_send(void *user, const void *frame, size_t len)
     struct fdport *p = user;
     ssize_t r = p->dgram
         ? sendto(p->fd, frame, len, 0, (struct sockaddr *)&p->peer, p->peer_len)
-        : write(p->fd, frame, len);
+        : p->sock ? send(p->fd, frame, len, MSG_NOSIGNAL)
+                  : write(p->fd, frame, len);
     return r == (ssize_t)len ? 0 : -1;
 }
 
 static ssize_t fd_recv(void *user, void *buf, size_t cap)
 {
     struct fdport *p = user;
-    ssize_t r = p->dgram ? recv(p->fd, buf, cap, MSG_DONTWAIT)
-                         : read(p->fd, buf, cap);
+    ssize_t r = p->dgram || p->sock ? recv(p->fd, buf, cap, MSG_DONTWAIT)
+                                    : read(p->fd, buf, cap);
     if (r < 0)
         return 0;            /* EAGAIN, or anything else: nothing now */
     return r;
@@ -77,6 +79,32 @@ slop_vnet_port *slop_vnet_tap_port(const char *ifname)
         return NULL;
     }
     return wrap(fd, 0);
+}
+
+slop_vnet_port *slop_vnet_fd_port(int fd)
+{
+    int ty = 0;
+    socklen_t tl = sizeof ty;
+    int is_sock = getsockopt(fd, SOL_SOCKET, SO_TYPE, &ty, &tl) == 0;
+    if (!is_sock && errno != ENOTSOCK)
+        return NULL;                  /* EBADF, and so on */
+    if (is_sock && ty == SOCK_STREAM) {
+        errno = EPROTOTYPE;           /* no frame boundaries */
+        return NULL;
+    }
+    int fl = fcntl(fd, F_GETFL);
+    if (fl < 0 || fcntl(fd, F_SETFL, fl | O_NONBLOCK) < 0 ||
+        fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+        return NULL;
+    struct fdport *p = calloc(1, sizeof(*p));
+    if (!p)
+        return NULL;
+    p->fd = fd;
+    p->sock = is_sock;
+    p->port.send = fd_send;
+    p->port.recv = fd_recv;
+    p->port.user = p;
+    return &p->port;
 }
 
 slop_vnet_port *slop_vnet_udp_port(int local_port, const char *peer_host,
